@@ -1,10 +1,18 @@
 using FolderSynchronizer.App.Sync;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FolderSynchronizer.IntegrationTests;
 
 [TestFixture]
 public class SyncEngineTests
 {
+    private SyncEngine CreateEngine()
+    {
+        var differ = new FileDiffer();
+        var executor = new FileOperationExecutor(NullLogger<FileOperationExecutor>.Instance);
+        return new SyncEngine(differ, executor, NullLogger<SyncEngine>.Instance);
+    }
+
     [Test]
     public void Sync_PopulatedSource_EmptyReplica_CopiesEverything()
     {
@@ -18,7 +26,7 @@ public class SyncEngineTests
 
         using var replica = TestDirectory.CreateEmpty();
 
-        var engine = new SyncEngine();
+        var engine = CreateEngine();
         engine.Sync(source.RootPath, replica.RootPath);
         DirectoryAssert.AssertDirectoriesMatch(source.RootPath, replica.RootPath);
     }

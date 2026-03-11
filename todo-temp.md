@@ -20,5 +20,6 @@
 - streaming for file content comparison
 
 **TODO**
-- include file metadata (attributes, size, date) in integration tests, test data generation
-- (?) store md5 hash of existing files to reduce time for comparison
+- include file metadata (attributes, LastWriteTime) in sync and integration tests, test data generation
+- introduce streaming comparison
+- Add safety if something changes on source / replica during the sync?
