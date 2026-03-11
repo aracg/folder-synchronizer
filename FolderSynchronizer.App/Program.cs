@@ -1,4 +1,4 @@
-﻿namespace FolderSynchronizer
+namespace FolderSynchronizer.App
 {
     internal class Program
     {
