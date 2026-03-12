@@ -106,11 +106,11 @@ public class FileDiffer
     private static HashSet<string> GetRelativeFiles(string rootPath)
     {
         if (!Directory.Exists(rootPath))
-            return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            return new HashSet<string>(PathComparison.Comparer);
 
         return Directory.GetFiles(rootPath, "*", SearchOption.AllDirectories)
             .Select(f => Path.GetRelativePath(rootPath, f))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            .ToHashSet(PathComparison.Comparer);
     }
 
     private static List<string> GetRelativeDirectoriesOrderedByDepth(string rootPath)
@@ -121,7 +121,7 @@ public class FileDiffer
         return Directory.GetDirectories(rootPath, "*", SearchOption.AllDirectories)
             .Select(d => Path.GetRelativePath(rootPath, d))
             .OrderBy(d => d.Count(c => c == Path.DirectorySeparatorChar))
-            .ThenBy(d => d, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(d => d, PathComparison.Comparer)
             .ToList();
     }
 }

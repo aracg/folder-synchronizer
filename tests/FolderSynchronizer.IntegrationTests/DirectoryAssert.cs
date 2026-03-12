@@ -1,4 +1,5 @@
 ﻿using FluentAssertions;
+using FolderSynchronizer.App;
 
 namespace FolderSynchronizer.IntegrationTests
 {
@@ -42,7 +43,7 @@ namespace FolderSynchronizer.IntegrationTests
 
             return Directory.GetFiles(rootPath, "*", SearchOption.AllDirectories)
                 .Select(f => Path.GetRelativePath(rootPath, f))
-                .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
+                .OrderBy(f => f, PathComparison.Comparer)
                 .ToList();
         }
 
@@ -53,7 +54,7 @@ namespace FolderSynchronizer.IntegrationTests
 
             return Directory.GetDirectories(rootPath, "*", SearchOption.AllDirectories)
                 .Select(d => Path.GetRelativePath(rootPath, d))
-                .OrderBy(d => d, StringComparer.OrdinalIgnoreCase)
+                .OrderBy(d => d, PathComparison.Comparer)
                 .ToList();
         }
     }

@@ -41,7 +41,7 @@ public class OptionsValidator
         return string.Equals(
             NormalizePath(a),
             NormalizePath(b),
-            StringComparison.OrdinalIgnoreCase);
+            PathComparison.Comparison);
     }
 
     private static bool IsSubdirectoryOf(string candidate, string parent)
@@ -49,7 +49,7 @@ public class OptionsValidator
         var normalizedCandidate = NormalizePath(candidate);
         var normalizedParent = NormalizePath(parent) + Path.DirectorySeparatorChar;
 
-        return normalizedCandidate.StartsWith(normalizedParent, StringComparison.OrdinalIgnoreCase);
+        return normalizedCandidate.StartsWith(normalizedParent, PathComparison.Comparison);
     }
 
     private static bool IsInsideDirectory(string filePath, string directoryPath)
@@ -57,7 +57,7 @@ public class OptionsValidator
         var normalizedFile = NormalizePath(Path.GetDirectoryName(filePath) ?? filePath);
         var normalizedDir = NormalizePath(directoryPath);
 
-        return normalizedFile.StartsWith(normalizedDir, StringComparison.OrdinalIgnoreCase);
+        return normalizedFile.StartsWith(normalizedDir, PathComparison.Comparison);
     }
 
     private static string NormalizePath(string path)
