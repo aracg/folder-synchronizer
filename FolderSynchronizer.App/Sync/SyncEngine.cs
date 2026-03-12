@@ -15,19 +15,26 @@ public class SyncEngine : ISyncEngine
         _logger = logger;
     }
 
-    public void Sync(string sourcePath, string replicaPath)
+    public SyncResult Sync(string sourcePath, string replicaPath)
     {
         _logger.LogInformation("Starting sync: {Source} -> {Replica}", sourcePath, replicaPath);
 
         var operations = _differ.ComputeDiff(sourcePath, replicaPath);
         _executor.Execute(operations);
 
-        var copied = operations.Count(o => o.Type == OperationType.CopyFile);
-        var deleted = operations.Count(o => o.Type is OperationType.DeleteFile or OperationType.DeleteDirectory);
-        var dirsCreated = operations.Count(o => o.Type == OperationType.CreateDirectory);
+        var result = new SyncResult
+        {
+            
+            FilesCopied = operations.Count(o => o.Type == OperationType.CopyFile),
+            DirsCreated = operations.Count(o => o.Type == OperationType.CreateDirectory),
+            FilesDeleted = operations.Count(o => o.Type == OperationType.DeleteFile),
+            DirsDeleted = operations.Count(o => o.Type == OperationType.DeleteDirectory)
+        };
 
         _logger.LogInformation(
-            "Sync complete: {Copied} file(s) copied, {DirsCreated} dir(s) created, {Deleted} item(s) deleted",
-            copied, dirsCreated, deleted);
+            "Sync complete: {FilesCopied} file(s) copied, {DirsCreated} dir(s) created, {FilesDeleted} file(s) deleted, {DirsDeleted} dir(s) deleted",
+            result.FilesCopied, result.DirsCreated, result.FilesDeleted, result.DirsDeleted);
+
+        return result;
     }
 }

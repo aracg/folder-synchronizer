@@ -2,5 +2,5 @@ namespace FolderSynchronizer.App.Sync;
 
 public interface ISyncEngine
 {
-    void Sync(string sourcePath, string replicaPath);
+    SyncResult Sync(string sourcePath, string replicaPath);
 }
