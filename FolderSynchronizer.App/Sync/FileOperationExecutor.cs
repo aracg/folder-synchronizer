@@ -11,10 +11,8 @@ public class FileOperationExecutor
         _logger = logger;
     }
 
-    // TODO: update - sync file attributes, compare before copy, add tests
     // TODO: consider scenarios if something changes on source / replica during the sync
     // TODO: consider locked files
-    // TODO: consider performance
     public void Execute(IReadOnlyList<SyncOperation> operations)
     {
         foreach (var op in operations)

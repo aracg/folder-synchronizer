@@ -6,7 +6,7 @@ namespace FolderSynchronizer.IntegrationTests;
 
 //TODO: add tests for special characters in paths
 //TODO: add tests for binary files
-//TODO: add tests for attributes
+//TODO: add tests for handling errors (?)
 [TestFixture]
 public class SyncEngineTests
 {

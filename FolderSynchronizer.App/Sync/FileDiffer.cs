@@ -96,6 +96,7 @@ public class FileDiffer
         if (sourceInfo.LastWriteTimeUtc != replicaInfo.LastWriteTimeUtc)
             return true;
 
+        // TODO use streaming in compare
         // Same size and timestamp -- compare content
         var sourceContent = File.ReadAllBytes(sourceFile);
         var replicaContent = File.ReadAllBytes(replicaFile);
