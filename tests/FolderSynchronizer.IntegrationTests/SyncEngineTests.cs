@@ -1,5 +1,6 @@
 using System.IO.Abstractions;
 using FluentAssertions;
+using FolderSynchronizer.App;
 using FolderSynchronizer.App.Sync;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -14,7 +15,7 @@ public class SyncEngineTests
     private SyncEngine CreateEngine()
     {
         var fileSystem = new FileSystem();
-        var differ = new FileDiffer(fileSystem);
+        var differ = new FileDiffer(fileSystem, PathComparison.Comparer);
         var executor = new FileOperationExecutor(fileSystem, NullLogger<FileOperationExecutor>.Instance);
         return new SyncEngine(differ, executor, NullLogger<SyncEngine>.Instance);
     }

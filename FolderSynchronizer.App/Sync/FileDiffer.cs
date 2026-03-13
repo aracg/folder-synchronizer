@@ -6,41 +6,41 @@ namespace FolderSynchronizer.App.Sync;
 public class FileDiffer
 {
     private readonly IFileSystem _fileSystem;
+    private readonly StringComparer _pathComparer;
 
-    public FileDiffer(IFileSystem fileSystem)
+    public FileDiffer(IFileSystem fileSystem, StringComparer pathComparer)
     {
         _fileSystem = fileSystem;
+        _pathComparer = pathComparer;
     }
 
     public List<SyncOperation> ComputeDiff(string sourcePath, string replicaPath)
     {
+        var (sourceFiles, sourceDirs) = EnumerateFileSystem(sourcePath);
+        var (replicaFiles, replicaDirs) = EnumerateFileSystem(replicaPath);
+
+        var replicaDirSet = replicaDirs.ToHashSet(_pathComparer);
+        var sourceDirSet = sourceDirs.ToHashSet(_pathComparer);
+
         var operations = new List<SyncOperation>();
 
-        var sourceFiles = GetRelativeFiles(sourcePath);
-        var replicaFiles = GetRelativeFiles(replicaPath);
-
-        var sourceDirs = GetRelativeDirectoriesOrderedByDepth(sourcePath);
-        var replicaDirs = GetRelativeDirectoriesOrderedByDepth(replicaPath);
-
-        // Directories to create - parents before children
         foreach (var dir in sourceDirs)
         {
-            if (!replicaDirs.Contains(dir))
+            if (!replicaDirSet.Contains(dir))
             {
                 operations.Add(new SyncOperation(
                     OperationType.CreateDirectory,
                     dir,
-                    SourceFullPath: Path.Combine(sourcePath, dir),
-                    TargetFullPath: Path.Combine(replicaPath, dir),
+                    SourceFullPath: _fileSystem.Path.Combine(sourcePath, dir),
+                    TargetFullPath: _fileSystem.Path.Combine(replicaPath, dir),
                     IsDirectory: true));
             }
         }
 
-        // Files to copy (new/modified)
         foreach (var file in sourceFiles)
         {
-            var sourceFullPath = Path.Combine(sourcePath, file);
-            var replicaFullPath = Path.Combine(replicaPath, file);
+            var sourceFullPath = _fileSystem.Path.Combine(sourcePath, file);
+            var replicaFullPath = _fileSystem.Path.Combine(replicaPath, file);
 
             if (!replicaFiles.Contains(file))
             {
@@ -62,7 +62,6 @@ public class FileDiffer
             }
         }
 
-        // Files to delete
         foreach (var file in replicaFiles)
         {
             if (!sourceFiles.Contains(file))
@@ -71,21 +70,21 @@ public class FileDiffer
                     OperationType.DeleteFile,
                     file,
                     SourceFullPath: null,
-                    TargetFullPath: Path.Combine(replicaPath, file),
+                    TargetFullPath: _fileSystem.Path.Combine(replicaPath, file),
                     IsDirectory: false));
             }
         }
 
-        // Directories to delete - children first
+        // Children before parents
         foreach (var dir in replicaDirs.AsEnumerable().Reverse())
         {
-            if (!sourceDirs.Contains(dir))
+            if (!sourceDirSet.Contains(dir))
             {
                 operations.Add(new SyncOperation(
                     OperationType.DeleteDirectory,
                     dir,
                     SourceFullPath: null,
-                    TargetFullPath: Path.Combine(replicaPath, dir),
+                    TargetFullPath: _fileSystem.Path.Combine(replicaPath, dir),
                     IsDirectory: true));
             }
         }
@@ -105,32 +104,47 @@ public class FileDiffer
             return true;
 
         // TODO use streaming in compare
-        // Same size and timestamp -- compare content
         var sourceContent = _fileSystem.File.ReadAllBytes(sourceFile);
         var replicaContent = _fileSystem.File.ReadAllBytes(replicaFile);
 
         return !sourceContent.SequenceEqual(replicaContent);
     }
 
-    private HashSet<string> GetRelativeFiles(string rootPath)
+    private (HashSet<string> Files, List<string> DirectoriesByDepth) EnumerateFileSystem(string rootPath)
     {
-        if (!_fileSystem.Directory.Exists(rootPath))
-            return new HashSet<string>(PathComparison.Comparer);
+        var files = new HashSet<string>(_pathComparer);
+        var directories = new List<string>();
 
-        return _fileSystem.Directory.GetFiles(rootPath, "*", SearchOption.AllDirectories)
-            .Select(f => Path.GetRelativePath(rootPath, f))
-            .ToHashSet(PathComparison.Comparer);
+        if (_fileSystem.Directory.Exists(rootPath))
+        {
+            WalkDirectory(_fileSystem.DirectoryInfo.New(rootPath), rootPath, files, directories);
+            directories = directories
+                .OrderBy(d => d.Count(c => c == _fileSystem.Path.DirectorySeparatorChar))
+                .ThenBy(d => d, _pathComparer)
+                .ToList();
+        }
+
+        return (files, directories);
     }
 
-    private List<string> GetRelativeDirectoriesOrderedByDepth(string rootPath)
+    private void WalkDirectory(IDirectoryInfo directory, string rootPath,
+        HashSet<string> files, List<string> directories)
     {
-        if (!_fileSystem.Directory.Exists(rootPath))
-            return new List<string>();
+        foreach (var subDir in directory.GetDirectories())
+        {
+            if (subDir.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                continue;
 
-        return _fileSystem.Directory.GetDirectories(rootPath, "*", SearchOption.AllDirectories)
-            .Select(d => Path.GetRelativePath(rootPath, d))
-            .OrderBy(d => d.Count(c => c == Path.DirectorySeparatorChar))
-            .ThenBy(d => d, PathComparison.Comparer)
-            .ToList();
+            directories.Add(_fileSystem.Path.GetRelativePath(rootPath, subDir.FullName));
+            WalkDirectory(subDir, rootPath, files, directories);
+        }
+
+        foreach (var file in directory.GetFiles())
+        {
+            if (file.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                continue;
+
+            files.Add(_fileSystem.Path.GetRelativePath(rootPath, file.FullName));
+        }
     }
 }
