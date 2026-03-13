@@ -1,9 +1,17 @@
+using System.IO.Abstractions;
 using System.Security.Cryptography;
 
 namespace FolderSynchronizer.App.Sync;
 
 public class FileDiffer
 {
+    private readonly IFileSystem _fileSystem;
+
+    public FileDiffer(IFileSystem fileSystem)
+    {
+        _fileSystem = fileSystem;
+    }
+
     public List<SyncOperation> ComputeDiff(string sourcePath, string replicaPath)
     {
         var operations = new List<SyncOperation>();
@@ -85,10 +93,10 @@ public class FileDiffer
         return operations;
     }
 
-    private static bool FilesDiffer(string sourceFile, string replicaFile)
+    private bool FilesDiffer(string sourceFile, string replicaFile)
     {
-        var sourceInfo = new FileInfo(sourceFile);
-        var replicaInfo = new FileInfo(replicaFile);
+        var sourceInfo = _fileSystem.FileInfo.New(sourceFile);
+        var replicaInfo = _fileSystem.FileInfo.New(replicaFile);
 
         if (sourceInfo.Length != replicaInfo.Length)
             return true;
@@ -98,28 +106,28 @@ public class FileDiffer
 
         // TODO use streaming in compare
         // Same size and timestamp -- compare content
-        var sourceContent = File.ReadAllBytes(sourceFile);
-        var replicaContent = File.ReadAllBytes(replicaFile);
+        var sourceContent = _fileSystem.File.ReadAllBytes(sourceFile);
+        var replicaContent = _fileSystem.File.ReadAllBytes(replicaFile);
 
-        return ! sourceContent.SequenceEqual(replicaContent);
+        return !sourceContent.SequenceEqual(replicaContent);
     }
 
-    private static HashSet<string> GetRelativeFiles(string rootPath)
+    private HashSet<string> GetRelativeFiles(string rootPath)
     {
-        if (!Directory.Exists(rootPath))
+        if (!_fileSystem.Directory.Exists(rootPath))
             return new HashSet<string>(PathComparison.Comparer);
 
-        return Directory.GetFiles(rootPath, "*", SearchOption.AllDirectories)
+        return _fileSystem.Directory.GetFiles(rootPath, "*", SearchOption.AllDirectories)
             .Select(f => Path.GetRelativePath(rootPath, f))
             .ToHashSet(PathComparison.Comparer);
     }
 
-    private static List<string> GetRelativeDirectoriesOrderedByDepth(string rootPath)
+    private List<string> GetRelativeDirectoriesOrderedByDepth(string rootPath)
     {
-        if (!Directory.Exists(rootPath))
+        if (!_fileSystem.Directory.Exists(rootPath))
             return new List<string>();
 
-        return Directory.GetDirectories(rootPath, "*", SearchOption.AllDirectories)
+        return _fileSystem.Directory.GetDirectories(rootPath, "*", SearchOption.AllDirectories)
             .Select(d => Path.GetRelativePath(rootPath, d))
             .OrderBy(d => d.Count(c => c == Path.DirectorySeparatorChar))
             .ThenBy(d => d, PathComparison.Comparer)
