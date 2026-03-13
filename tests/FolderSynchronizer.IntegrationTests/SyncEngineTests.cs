@@ -99,48 +99,6 @@ public class SyncEngineTests
     }
 
     [Test]
-    public void Sync_PreservesLastWriteTime()
-    {
-        using var source = TestDirectory.CreateWithStructure(new Dictionary<string, string?>
-        {
-            ["relevantLastWrite.txt"] = "aaa bbb ccc",
-        });
-
-        var knownTime = new DateTime(2024, 6, 15, 12, 0, 0, DateTimeKind.Utc);
-        File.SetLastWriteTimeUtc(Path.Combine(source.RootPath, "relevantLastWrite.txt"), knownTime);
-
-        using var replica = TestDirectory.CreateEmpty();
-
-        var engine = CreateEngine();
-        engine.Sync(source.RootPath, replica.RootPath);
-
-        var replicaTime = File.GetLastWriteTimeUtc(Path.Combine(replica.RootPath, "relevantLastWrite.txt"));
-        replicaTime.Should().Be(knownTime);
-    }
-
-    [Test]
-    public void Sync_FileInSourceHasDifferentLastWriteTime_OverwrittenInReplica()
-    {
-        var structure = new Dictionary<string, string?>
-        {
-            ["relevantLastWrite.txt"] = "aaa",
-        };
-
-        using var source = TestDirectory.CreateWithStructure(structure);
-        using var replica = TestDirectory.CreateWithStructure(structure);
-
-        var currentLastWriteTime = DateTime.UtcNow.AddDays(-1);
-        File.SetLastWriteTimeUtc(Path.Combine(source.RootPath, "relevantLastWrite.txt"), currentLastWriteTime);
-        File.SetLastWriteTimeUtc(Path.Combine(replica.RootPath, "relevantLastWrite.txt"), currentLastWriteTime.AddSeconds(-1));
-
-        var engine = CreateEngine();
-        engine.Sync(source.RootPath, replica.RootPath);
-
-        var replicaTime = File.GetLastWriteTimeUtc(Path.Combine(replica.RootPath, "relevantLastWrite.txt"));
-        replicaTime.Should().Be(currentLastWriteTime);
-    }
-
-    [Test]
     public void Sync_DeeplyNestedStructure_FullyReplicated()
     {
         using var source = TestDirectory.CreateWithStructure(new Dictionary<string, string?>

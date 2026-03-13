@@ -100,7 +100,7 @@ public class FileDifferTests
     }
 
     [Test]
-    public void FileInBoth_SameSize_DifferentTimestamp_ProducesCopyOperation()
+    public void FileInBoth_SameSize_DifferentTimestamp_ProducesNoOperation()
     {
         _fs.File.WriteAllText(Path.Combine(Source, "file.txt"), "aaa");
         _fs.File.WriteAllText(Path.Combine(Replica, "file.txt"), "aaa");
@@ -111,19 +111,14 @@ public class FileDifferTests
 
         var ops = _differ.ComputeDiff(Source, Replica);
 
-        ops.Should().ContainSingle()
-            .Which.Type.Should().Be(OperationType.CopyFile);
+        ops.Should().BeEmpty();
     }
 
     [Test]
-    public void FileInBoth_SameSize_SameTimestamp_DifferentContent_ProducesCopyOperation()
+    public void FileInBoth_SameSize_DifferentContent_ProducesCopyOperation()
     {
         _fs.File.WriteAllText(Path.Combine(Source, "file.txt"), "abc");
         _fs.File.WriteAllText(Path.Combine(Replica, "file.txt"), "xyz");
-
-        var timestamp = new DateTime(2025, 1, 1, 12, 0, 0, DateTimeKind.Utc);
-        _fs.File.SetLastWriteTimeUtc(Path.Combine(Source, "file.txt"), timestamp);
-        _fs.File.SetLastWriteTimeUtc(Path.Combine(Replica, "file.txt"), timestamp);
 
         var ops = _differ.ComputeDiff(Source, Replica);
 
@@ -132,14 +127,26 @@ public class FileDifferTests
     }
 
     [Test]
-    public void FileInBoth_Identical_ProducesNoOperations()
+    public void FileInBoth_IdenticalContent_ProducesNoOperations()
     {
         _fs.File.WriteAllText(Path.Combine(Source, "file.txt"), "same");
         _fs.File.WriteAllText(Path.Combine(Replica, "file.txt"), "same");
 
-        var timestamp = new DateTime(2025, 1, 1, 12, 0, 0, DateTimeKind.Utc);
-        _fs.File.SetLastWriteTimeUtc(Path.Combine(Source, "file.txt"), timestamp);
-        _fs.File.SetLastWriteTimeUtc(Path.Combine(Replica, "file.txt"), timestamp);
+        var ops = _differ.ComputeDiff(Source, Replica);
+
+        ops.Should().BeEmpty();
+    }
+
+    [Test]
+    public void FileInBoth_IdenticalContent_WildlyDifferentTimestamps_ProducesNoOperations()
+    {
+        _fs.File.WriteAllText(Path.Combine(Source, "file.txt"), "same content");
+        _fs.File.WriteAllText(Path.Combine(Replica, "file.txt"), "same content");
+
+        _fs.File.SetLastWriteTimeUtc(Path.Combine(Source, "file.txt"),
+            new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        _fs.File.SetLastWriteTimeUtc(Path.Combine(Replica, "file.txt"),
+            new DateTime(2026, 12, 31, 23, 59, 59, DateTimeKind.Utc));
 
         var ops = _differ.ComputeDiff(Source, Replica);
 
@@ -204,10 +211,6 @@ public class FileDifferTests
 
         fs.File.WriteAllText(@"C:\source\File.TXT", "content");
         fs.File.WriteAllText(@"C:\replica\file.txt", "content");
-
-        var timestamp = new DateTime(2025, 1, 1, 12, 0, 0, DateTimeKind.Utc);
-        fs.File.SetLastWriteTimeUtc(@"C:\source\File.TXT", timestamp);
-        fs.File.SetLastWriteTimeUtc(@"C:\replica\file.txt", timestamp);
 
         var ops = differ.ComputeDiff(source, replica);
 

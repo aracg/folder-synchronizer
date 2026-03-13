@@ -1,5 +1,4 @@
 using System.IO.Abstractions;
-using System.Security.Cryptography;
 
 namespace FolderSynchronizer.App.Sync;
 
@@ -100,10 +99,6 @@ public class FileDiffer
         if (sourceInfo.Length != replicaInfo.Length)
             return true;
 
-        if (sourceInfo.LastWriteTimeUtc != replicaInfo.LastWriteTimeUtc)
-            return true;
-
-        // TODO use streaming in compare
         var sourceContent = _fileSystem.File.ReadAllBytes(sourceFile);
         var replicaContent = _fileSystem.File.ReadAllBytes(replicaFile);
 

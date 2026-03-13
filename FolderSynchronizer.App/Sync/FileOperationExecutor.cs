@@ -55,9 +55,6 @@ public class FileOperationExecutor
             _fileSystem.Directory.CreateDirectory(targetDir);
 
         _fileSystem.File.Copy(op.SourceFullPath!, op.TargetFullPath, overwrite: true);
-
-        var sourceInfo = _fileSystem.FileInfo.New(op.SourceFullPath!);
-        _fileSystem.File.SetLastWriteTimeUtc(op.TargetFullPath, sourceInfo.LastWriteTimeUtc);
     }
 
     private void DeleteFile(SyncOperation op)
