@@ -1,14 +1,12 @@
 using System.IO.Abstractions;
 using FluentAssertions;
 using FolderSynchronizer.App;
+using FolderSynchronizer.App.Configuration;
 using FolderSynchronizer.App.Sync;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FolderSynchronizer.IntegrationTests;
 
-//TODO: add tests for special characters in paths
-//TODO: add tests for binary files
-//TODO: add tests for handling errors (?)
 [TestFixture]
 public class SyncEngineTests
 {
@@ -16,7 +14,7 @@ public class SyncEngineTests
     {
         var fileSystem = new FileSystem();
         var differ = new FileDiffer(fileSystem, PathComparison.Comparer);
-        var executor = new FileOperationExecutor(fileSystem, NullLogger<FileOperationExecutor>.Instance);
+        var executor = new FileOperationExecutor(fileSystem, NullLogger<FileOperationExecutor>.Instance, ErrorMode.ContinueOnError);
         return new SyncEngine(differ, executor, NullLogger<SyncEngine>.Instance);
     }
 

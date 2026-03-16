@@ -1,4 +1,5 @@
 using System.IO.Abstractions;
+using FolderSynchronizer.App.Configuration;
 using Microsoft.Extensions.Logging;
 
 namespace FolderSynchronizer.App.Sync;
@@ -7,37 +8,51 @@ public class FileOperationExecutor
 {
     private readonly IFileSystem _fileSystem;
     private readonly ILogger<FileOperationExecutor> _logger;
+    private readonly ErrorMode _errorMode;
 
-    public FileOperationExecutor(IFileSystem fileSystem, ILogger<FileOperationExecutor> logger)
+    public FileOperationExecutor(IFileSystem fileSystem, ILogger<FileOperationExecutor> logger, ErrorMode errorMode)
     {
         _fileSystem = fileSystem;
         _logger = logger;
+        _errorMode = errorMode;
     }
 
-    // TODO: consider scenarios if something changes on source / replica during the sync
-    // TODO: consider locked files
-    public void Execute(IReadOnlyList<SyncOperation> operations)
+    public int Execute(IReadOnlyList<SyncOperation> operations)
     {
+        int errorCount = 0;
+
         foreach (var op in operations)
         {
-            switch (op.Type)
+            try
             {
-                case OperationType.CreateDirectory:
-                    CreateDirectory(op);
-                    break;
-                case OperationType.CopyFile:
-                    CopyFile(op);
-                    break;
-                case OperationType.DeleteFile:
-                    DeleteFile(op);
-                    break;
-                case OperationType.DeleteDirectory:
-                    DeleteDirectory(op);
-                    break;
-                default:
-                    throw new InvalidOperationException($"Invalid operation type: {op.Type}");
+                switch (op.Type)
+                {
+                    case OperationType.CreateDirectory:
+                        CreateDirectory(op);
+                        break;
+                    case OperationType.CopyFile:
+                        CopyFile(op);
+                        break;
+                    case OperationType.DeleteFile:
+                        DeleteFile(op);
+                        break;
+                    case OperationType.DeleteDirectory:
+                        DeleteDirectory(op);
+                        break;
+                    default:
+                        throw new InvalidOperationException($"Invalid operation type: {op.Type}");
+                }
+            }
+            catch (Exception ex) when (
+                _errorMode == ErrorMode.ContinueOnError
+                && ex is IOException or UnauthorizedAccessException)
+            {
+                _logger.LogError(ex, "Failed to execute {Type} on {Path}", op.Type, op.RelativePath);
+                errorCount++;
             }
         }
+
+        return errorCount;
     }
 
     private void CreateDirectory(SyncOperation op)
