@@ -99,10 +99,36 @@ public class FileDiffer
         if (sourceInfo.Length != replicaInfo.Length)
             return true;
 
-        var sourceContent = _fileSystem.File.ReadAllBytes(sourceFile);
-        var replicaContent = _fileSystem.File.ReadAllBytes(replicaFile);
+        if (sourceInfo.Length == 0)
+            return false;
 
-        return !sourceContent.SequenceEqual(replicaContent);
+        return !StreamContentsEqual(sourceFile, replicaFile);
+    }
+
+    private bool StreamContentsEqual(string path1, string path2)
+    {
+        const int bufferSize = 81_920;
+
+        using var stream1 = _fileSystem.File.OpenRead(path1);
+        using var stream2 = _fileSystem.File.OpenRead(path2);
+
+        var buffer1 = new byte[bufferSize];
+        var buffer2 = new byte[bufferSize];
+
+        long remaining = stream1.Length;
+        while (remaining > 0)
+        {
+            int chunkSize = (int)Math.Min(bufferSize, remaining);
+            stream1.ReadExactly(buffer1, 0, chunkSize);
+            stream2.ReadExactly(buffer2, 0, chunkSize);
+
+            if (!buffer1.AsSpan(0, chunkSize).SequenceEqual(buffer2.AsSpan(0, chunkSize)))
+                return false;
+
+            remaining -= chunkSize;
+        }
+
+        return true;
     }
 
     private (HashSet<string> Files, List<string> DirectoriesByDepth) EnumerateFileSystem(string rootPath)
