@@ -56,9 +56,9 @@ public sealed class TestDirectory : IDisposable
             {
                 Directory.Delete(RootPath, recursive: true);
             }
-            catch
+            catch (Exception ex)
             {
-                // TODO log the exception
+                Console.Error.WriteLine($"[TestDirectory] Failed to delete '{RootPath}': {ex.Message}");
             }
         }
     }

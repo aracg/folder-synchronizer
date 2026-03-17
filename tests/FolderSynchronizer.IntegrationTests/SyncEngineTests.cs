@@ -211,10 +211,4 @@ public class SyncEngineTests
 
         Directory.Exists(Path.Combine(replica.RootPath, "remove-me")).Should().BeFalse();
     }
-
-    [OneTimeTearDown]
-    public void OneTimeTearDown()
-    {
-        Directory.Delete(TestDirectory.TestFolder, recursive: true);
-    }
 }
