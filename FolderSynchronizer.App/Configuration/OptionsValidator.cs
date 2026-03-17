@@ -79,10 +79,11 @@ public class OptionsValidator
 
     private bool IsInsideDirectory(string filePath, string directoryPath)
     {
-        var normalizedFile = NormalizePath(_fileSystem.Path.GetDirectoryName(filePath) ?? filePath);
+        var normalizedFileDir = NormalizePath(_fileSystem.Path.GetDirectoryName(filePath) ?? filePath);
         var normalizedDir = NormalizePath(directoryPath);
 
-        return normalizedFile.StartsWith(normalizedDir, PathComparison.Comparison);
+        return PathsAreEqual(normalizedFileDir, normalizedDir) ||
+               IsSubdirectoryOf(normalizedFileDir, normalizedDir);
     }
 
     private string NormalizePath(string path)

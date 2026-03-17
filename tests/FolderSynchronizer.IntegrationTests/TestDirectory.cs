@@ -1,5 +1,3 @@
-using FluentAssertions;
-
 namespace FolderSynchronizer.IntegrationTests;
 
 /// <summary>
@@ -7,6 +5,8 @@ namespace FolderSynchronizer.IntegrationTests;
 /// </summary>
 public sealed class TestDirectory : IDisposable
 {
+    public static readonly string TestFolder = Path.Combine(Path.GetTempPath(), "FolderSyncTests");
+    
     public string RootPath { get; }
 
     private TestDirectory(string path)
@@ -17,8 +17,7 @@ public sealed class TestDirectory : IDisposable
     public static TestDirectory CreateEmpty()
     {
         var path = Path.Combine(
-            Path.GetTempPath(),
-            "FolderSyncTests",
+            TestFolder,
             Guid.NewGuid().ToString("N"));
 
         Directory.CreateDirectory(path);

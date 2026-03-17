@@ -75,6 +75,21 @@ public class SyncEngineTests
     }
 
     [Test]
+    public void Sync_BinaryFile_Succeeds()
+    {
+        using var source = TestDirectory.CreateEmpty();
+        using var replica = TestDirectory.CreateEmpty();
+        var content = new byte[2000];
+        new Random(1).NextBytes(content);
+        File.WriteAllBytes(Path.Combine(source.RootPath, "file.bin"), content);
+
+        var engine = CreateEngine();
+        engine.Sync(source.RootPath, replica.RootPath);
+
+        DirectoryAssert.AssertDirectoriesMatch(source.RootPath, replica.RootPath);
+    }
+
+    [Test]
     public void Sync_ModifiedFilesInSource_OverwrittenInReplica()
     {
         using var source = TestDirectory.CreateWithStructure(new Dictionary<string, string?>
@@ -90,10 +105,19 @@ public class SyncEngineTests
         });
 
         var engine = CreateEngine();
-        engine.Sync(source.RootPath, replica.RootPath);
+        var result = engine.Sync(source.RootPath, replica.RootPath);
 
         File.ReadAllText(Path.Combine(replica.RootPath, "data.txt")).Should().Be("version 2");
         File.ReadAllText(Path.Combine(replica.RootPath, "unchanged.txt")).Should().Be("same content");
+
+        result.Should().Be(new SyncResult()
+        {
+            FilesCopied = 1,
+            FilesDeleted = 0,
+            DirsCreated = 0,
+            DirsDeleted = 0,
+            Errors = 0,
+        }, "one file should be copied");        
     }
 
     [Test]
@@ -134,6 +158,36 @@ public class SyncEngineTests
     }
 
     [Test]
+    public void Sync_ModifiedReadOnlyFileInSource_OverwrittenInReplica()
+    {
+        using var source = TestDirectory.CreateWithStructure(new Dictionary<string, string?>
+        {
+            ["file.txt"] = "content",
+        });
+
+        using var replica = TestDirectory.CreateEmpty();
+        File.SetAttributes(Path.Combine(source.RootPath, "file.txt"), FileAttributes.ReadOnly);
+        var engine = CreateEngine();
+        // initial sync
+        engine.Sync(source.RootPath, replica.RootPath);
+        // modify content
+        File.SetAttributes(Path.Combine(source.RootPath, "file.txt"), FileAttributes.Normal);
+        File.WriteAllText(Path.Combine(source.RootPath, "file.txt"), "modified content");
+        File.SetAttributes(Path.Combine(source.RootPath, "file.txt"), FileAttributes.ReadOnly);
+        //re-sync
+        var result = engine.Sync(source.RootPath, replica.RootPath);
+        result.Should().Be(new SyncResult()
+        {
+            FilesCopied = 1,
+            FilesDeleted = 0,
+            DirsCreated = 0,
+            DirsDeleted = 0,
+            Errors = 0,
+        }, "one file should be copied");
+        File.SetAttributes(Path.Combine(source.RootPath, "file.txt"), FileAttributes.Normal);
+    }
+
+    [Test]
     public void Sync_DeletedSubdirectoryInSource_RemovedFromReplica()
     {
         using var source = TestDirectory.CreateWithStructure(new Dictionary<string, string?>
@@ -156,5 +210,11 @@ public class SyncEngineTests
         DirectoryAssert.AssertDirectoriesMatch(source.RootPath, replica.RootPath);
 
         Directory.Exists(Path.Combine(replica.RootPath, "remove-me")).Should().BeFalse();
+    }
+
+    [OneTimeTearDown]
+    public void OneTimeTearDown()
+    {
+        Directory.Delete(TestDirectory.TestFolder, recursive: true);
     }
 }

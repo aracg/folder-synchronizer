@@ -85,6 +85,17 @@ public class OptionsValidatorTests
     }
 
     [Test]
+    public void LogFileOutsideSourceWithSimilarPrefix_Accepted()
+    {
+        var trickyLogDir = Path.Combine(Root, "sourceFoo");
+        var options = MakeValidOptions() with { LogFilePath = Path.Combine(trickyLogDir, "sync.log") };
+
+        var result = _validator.Validate(options);
+
+        result.IsValid.Should().BeTrue();
+    }
+
+    [Test]
     public void NonExistentSource_Rejected()
     {
         var options = MakeValidOptions() with { SourcePath = Path.Combine(Root, "missing") };

@@ -67,9 +67,14 @@ public class FileOperationExecutor
 
         var targetDir = Path.GetDirectoryName(op.TargetFullPath);
         if (targetDir is not null)
-            _fileSystem.Directory.CreateDirectory(targetDir);
+            _fileSystem.Directory.CreateDirectory(targetDir);        
 
         _fileSystem.File.Copy(op.SourceFullPath!, op.TargetFullPath, overwrite: true);
+        // all files copied by synchronizer need to have readonly attribute cleared (so that synchronizer can overwrite them if needed)
+        // if something else applied read-only, copy will log error or throw
+        var attrs = _fileSystem.File.GetAttributes(op.TargetFullPath);
+        if (attrs.HasFlag(FileAttributes.ReadOnly))
+            _fileSystem.File.SetAttributes(op.TargetFullPath, attrs & ~FileAttributes.ReadOnly);
     }
 
     private void DeleteFile(SyncOperation op)
