@@ -111,18 +111,11 @@ public class OptionsValidatorTests
         result.IsValid.Should().BeFalse();
     }
 
-    [Test]
-    public void ZeroInterval_Rejected()
+    [TestCase(0)]
+    [TestCase(-5)]
+    public void NonPositiveInterval_Rejected(int interval)
     {
-        var options = MakeValidOptions() with { SyncIntervalSeconds = 0 };
-        var result = _validator.Validate(options);
-        result.IsValid.Should().BeFalse();
-    }
-
-    [Test]
-    public void NegativeInterval_Rejected()
-    {
-        var options = MakeValidOptions() with { SyncIntervalSeconds = -5 };
+        var options = MakeValidOptions() with { SyncIntervalSeconds = interval };
         var result = _validator.Validate(options);
         result.IsValid.Should().BeFalse();
     }

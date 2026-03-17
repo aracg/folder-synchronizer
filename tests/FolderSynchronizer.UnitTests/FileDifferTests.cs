@@ -162,28 +162,13 @@ public class FileDifferTests
         ops.Should().BeEmpty();
     }
 
-    [Test]
-    public void FileInBoth_LargeContentDiffersNearStart_Detected()
+    [TestCase(10, TestName = "NearStart")]
+    [TestCase(199_999, TestName = "NearEnd")]
+    public void FileInBoth_LargeContentDiffersAtPosition_Detected(int diffPosition)
     {
         var content = new byte[200_000];
         var modified = (byte[])content.Clone();
-        modified[10] = 0xFF;
-
-        _fs.File.WriteAllBytes(Path.Combine(Source, "big.bin"), content);
-        _fs.File.WriteAllBytes(Path.Combine(Replica, "big.bin"), modified);
-
-        var ops = _differ.ComputeDiff(Source, Replica);
-
-        ops.Should().ContainSingle()
-            .Which.Type.Should().Be(OperationType.CopyFile);
-    }
-
-    [Test]
-    public void FileInBoth_LargeContentDiffersNearEnd_Detected()
-    {
-        var content = new byte[200_000];
-        var modified = (byte[])content.Clone();
-        modified[199_999] = 0xFF;
+        modified[diffPosition] = 0xFF;
 
         _fs.File.WriteAllBytes(Path.Combine(Source, "big.bin"), content);
         _fs.File.WriteAllBytes(Path.Combine(Replica, "big.bin"), modified);
