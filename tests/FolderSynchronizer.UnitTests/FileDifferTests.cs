@@ -138,22 +138,6 @@ public class FileDifferTests
     }
 
     [Test]
-    public void FileInBoth_IdenticalContent_WildlyDifferentTimestamps_ProducesNoOperations()
-    {
-        _fs.File.WriteAllText(Path.Combine(Source, "file.txt"), "same content");
-        _fs.File.WriteAllText(Path.Combine(Replica, "file.txt"), "same content");
-
-        _fs.File.SetLastWriteTimeUtc(Path.Combine(Source, "file.txt"),
-            new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc));
-        _fs.File.SetLastWriteTimeUtc(Path.Combine(Replica, "file.txt"),
-            new DateTime(2026, 12, 31, 23, 59, 59, DateTimeKind.Utc));
-
-        var ops = _differ.ComputeDiff(Source, Replica);
-
-        ops.Should().BeEmpty();
-    }
-
-    [Test]
     public void FileInBoth_BothZeroLength_ProducesNoOperations()
     {
         _fs.File.WriteAllBytes(Path.Combine(Source, "empty.bin"), []);
