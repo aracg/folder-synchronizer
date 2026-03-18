@@ -1,4 +1,5 @@
 using System.IO.Abstractions;
+using FolderSynchronizer.App.Configuration;
 
 namespace FolderSynchronizer.App.Sync;
 
@@ -6,11 +7,14 @@ public class FileDiffer
 {
     private readonly IFileSystem _fileSystem;
     private readonly StringComparer _pathComparer;
+    private readonly FileCompareMode _compareMode;
 
-    public FileDiffer(IFileSystem fileSystem, StringComparer pathComparer)
+    public FileDiffer(IFileSystem fileSystem, StringComparer pathComparer,
+        FileCompareMode compareMode = FileCompareMode.Timestamp)
     {
         _fileSystem = fileSystem;
         _pathComparer = pathComparer;
+        _compareMode = compareMode;
     }
 
     public List<SyncOperation> ComputeDiff(string sourcePath, string replicaPath)
@@ -99,9 +103,12 @@ public class FileDiffer
         if (sourceInfo.Length != replicaInfo.Length)
             return true;
 
+        if (_compareMode == FileCompareMode.Timestamp)
+            return sourceInfo.LastWriteTimeUtc != replicaInfo.LastWriteTimeUtc;
+
         if (sourceInfo.Length == 0)
             return false;
-
+        
         return !StreamContentsEqual(sourceFile, replicaFile);
     }
 

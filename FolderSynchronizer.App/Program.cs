@@ -39,7 +39,7 @@ namespace FolderSynchronizer.App
             using var loggerFactory = LoggerFactory.Create(builder =>
                 builder.AddSerilog(dispose: true));
 
-            var differ = new FileDiffer(fileSystem, PathComparison.Comparer);
+            var differ = new FileDiffer(fileSystem, PathComparison.Comparer, options.FileCompareMode);
             var executor = new FileOperationExecutor(fileSystem, loggerFactory.CreateLogger<FileOperationExecutor>(), options.ErrorMode);
             var engine = new SyncEngine(differ, executor, loggerFactory.CreateLogger<SyncEngine>());
             var scheduler = new SyncScheduler(engine, options, loggerFactory.CreateLogger<SyncScheduler>());
@@ -100,6 +100,10 @@ namespace FolderSynchronizer.App
                 ? ErrorMode.QuitOnError
                 : ErrorMode.ContinueOnError;
 
+            var compareMode = args.Contains("--compare-content", StringComparer.OrdinalIgnoreCase)
+                ? FileCompareMode.Content
+                : FileCompareMode.Timestamp;
+
             options = new SyncOptions
             {
                 SourcePath = positional[0],
@@ -107,13 +111,14 @@ namespace FolderSynchronizer.App
                 LogFilePath = positional[2],
                 SyncIntervalSeconds = interval,
                 ErrorMode = errorMode,
+                FileCompareMode = compareMode,
             };
             return true;
         }
 
         private static void PrintUsage()
         {
-            Console.Error.WriteLine("Usage: FolderSynchronizer.App <source> <replica> <log-file> <interval-seconds> [--quit-on-error]");
+            Console.Error.WriteLine("Usage: FolderSynchronizer.App <source> <replica> <log-file> <interval-seconds> [options]");
             Console.Error.WriteLine();
             Console.Error.WriteLine("Arguments:");
             Console.Error.WriteLine("  source             Path to the source directory");
@@ -123,6 +128,8 @@ namespace FolderSynchronizer.App
             Console.Error.WriteLine();
             Console.Error.WriteLine("Options:");
             Console.Error.WriteLine("  --quit-on-error    Stop on first file operation error (default: continue)");
+            Console.Error.WriteLine("  --compare-content  Compare file contents byte-by-byte (slower) instead of using");
+            Console.Error.WriteLine("                     last-write-time as a proxy (faster, but sometimes can miss changes)");
         }
     }
 }

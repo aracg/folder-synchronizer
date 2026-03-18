@@ -1,5 +1,6 @@
 using System.IO.Abstractions;
 using FluentAssertions;
+using FluentAssertions.Execution;
 using FolderSynchronizer.App;
 using FolderSynchronizer.App.Configuration;
 using FolderSynchronizer.App.Sync;
@@ -10,10 +11,10 @@ namespace FolderSynchronizer.IntegrationTests;
 [TestFixture]
 public class SyncEngineTests
 {
-    private SyncEngine CreateEngine()
+    private SyncEngine CreateEngine(FileCompareMode compareMode = FileCompareMode.Timestamp)
     {
         var fileSystem = new FileSystem();
-        var differ = new FileDiffer(fileSystem, PathComparison.Comparer);
+        var differ = new FileDiffer(fileSystem, PathComparison.Comparer, compareMode);
         var executor = new FileOperationExecutor(fileSystem, NullLogger<FileOperationExecutor>.Instance, ErrorMode.ContinueOnError);
         return new SyncEngine(differ, executor, NullLogger<SyncEngine>.Instance);
     }
@@ -21,13 +22,7 @@ public class SyncEngineTests
     [Test]
     public void Sync_PopulatedSource_EmptyReplica_CopiesEverything()
     {
-        using var source = TestDirectory.CreateWithStructure(new Dictionary<string, string?>
-        {
-            ["file1.txt"] = "my hovercraft is full of eeels",
-            ["docs/readme.md"] = "Lorem Ipsum",
-            ["docs/notes/todo.txt"] = "investigate bug #1",
-            ["empty-dir/"] = null,
-        });
+        using var source = CreateBasicStructure();
 
         using var replica = TestDirectory.CreateEmpty();
 
@@ -39,19 +34,24 @@ public class SyncEngineTests
     [Test]
     public void Sync_EmptySource_PopulatedReplica_RemovesEverything()
     {
-        using var replica = TestDirectory.CreateWithStructure(new Dictionary<string, string?>
-        {
-            ["file1.txt"] = "my hovercraft is full of eeels",
-            ["docs/readme.md"] = "Lorem Ipsum",
-            ["docs/notes/todo.txt"] = "investigate bug #1",
-            ["empty-dir/"] = null,
-        });
+        using var replica = CreateBasicStructure();
 
         using var source = TestDirectory.CreateEmpty();
 
         var engine = CreateEngine();
         engine.Sync(source.RootPath, replica.RootPath);
         DirectoryAssert.AssertDirectoriesMatch(source.RootPath, replica.RootPath);
+    }
+
+    private static TestDirectory CreateBasicStructure()
+    {
+        return TestDirectory.CreateWithStructure(new Dictionary<string, string?>
+        {
+            ["file1.txt"] = "my hovercraft is full of eeels",
+            ["docs/readme.md"] = "Lorem Ipsum",
+            ["docs/notes/todo.txt"] = "investigate bug #1",
+            ["empty-dir/"] = null,
+        });
     }
 
     [Test]
@@ -90,19 +90,18 @@ public class SyncEngineTests
     }
 
     [Test]
-    public void Sync_ModifiedFilesInSource_OverwrittenInReplica()
+    public void Sync_ModifiedFilesInSource_OverwrittenInReplica_TimestampMode()
     {
-        using var source = TestDirectory.CreateWithStructure(new Dictionary<string, string?>
-        {
-            ["data.txt"] = "version 2",
-            ["unchanged.txt"] = "same content",
-        });
+        var directories = CreateStructureWithModifiedContent();
+        using var source = directories.source;
+        using var replica = directories.replica;
 
-        using var replica = TestDirectory.CreateWithStructure(new Dictionary<string, string?>
-        {
-            ["data.txt"] = "version 1",
-            ["unchanged.txt"] = "same content",
-        });
+        // ensure timestamps are set up correctly ('unchanged.txt' - the same, data.txt - different)
+        var unchangedTimestamp = File.GetLastWriteTimeUtc(Path.Combine(source.RootPath, "unchanged.txt"));
+        File.SetLastWriteTimeUtc(Path.Combine(replica.RootPath, "unchanged.txt"), unchangedTimestamp);
+
+        var dataTimestamp = File.GetLastWriteTimeUtc(Path.Combine(source.RootPath, "data.txt"));
+        File.SetLastWriteTimeUtc(Path.Combine(replica.RootPath, "data.txt"), dataTimestamp.AddMinutes(-1));
 
         var engine = CreateEngine();
         var result = engine.Sync(source.RootPath, replica.RootPath);
@@ -118,6 +117,49 @@ public class SyncEngineTests
             DirsDeleted = 0,
             Errors = 0,
         }, "one file should be copied");        
+    }
+
+    [Test]
+    public void Sync_ModifiedFilesInSource_OverwrittenInReplica_ContentMode()
+    {
+        var directories = CreateStructureWithModifiedContent();
+        using var source = directories.source;
+        using var replica = directories.replica;
+        var engine = CreateEngine(FileCompareMode.Content);
+        var result = engine.Sync(source.RootPath, replica.RootPath);
+
+        // ensure timestamps are the same to verify content inspection)
+        var unchangedTimestamp = File.GetLastWriteTimeUtc(Path.Combine(source.RootPath, "unchanged.txt"));
+        File.SetLastWriteTimeUtc(Path.Combine(replica.RootPath, "unchanged.txt"), unchangedTimestamp);
+
+        var dataTimestamp = File.GetLastWriteTimeUtc(Path.Combine(source.RootPath, "data.txt"));
+        File.SetLastWriteTimeUtc(Path.Combine(replica.RootPath, "data.txt"), dataTimestamp);
+
+        File.ReadAllText(Path.Combine(replica.RootPath, "data.txt")).Should().Be("version 2");
+        File.ReadAllText(Path.Combine(replica.RootPath, "unchanged.txt")).Should().Be("same content");
+
+        result.Should().Be(new SyncResult()
+        {
+            FilesCopied = 1,
+            FilesDeleted = 0,
+            DirsCreated = 0,
+            DirsDeleted = 0,
+            Errors = 0,
+        }, "one file should be copied");
+    }
+
+    private static (TestDirectory source, TestDirectory replica) CreateStructureWithModifiedContent()
+    {
+        return (
+            TestDirectory.CreateWithStructure(new Dictionary<string, string?>
+            {
+                ["data.txt"] = "version 2",
+                ["unchanged.txt"] = "same content",
+            }), TestDirectory.CreateWithStructure(new Dictionary<string, string?>
+            {
+                ["data.txt"] = "version 1",
+                ["unchanged.txt"] = "same content",
+            }));
     }
 
     [Test]

@@ -1,5 +1,6 @@
 using FluentAssertions;
 using FolderSynchronizer.App;
+using FolderSynchronizer.App.Configuration;
 using FolderSynchronizer.App.Sync;
 using Testably.Abstractions.Testing;
 
@@ -10,6 +11,7 @@ public class FileDifferTests
 {
     private MockFileSystem _fs = null!;
     private FileDiffer _differ = null!;
+    private FileDiffer _contentDiffer = null!;
 
     private static readonly string Root = Path.GetPathRoot(Path.GetTempPath()) ?? "/";
     private static readonly string Source = Path.Combine(Root, "source");
@@ -20,6 +22,7 @@ public class FileDifferTests
     {
         _fs = new MockFileSystem();
         _differ = new FileDiffer(_fs, PathComparison.Comparer);
+        _contentDiffer = new FileDiffer(_fs, PathComparison.Comparer, FileCompareMode.Content);
         _fs.Directory.CreateDirectory(Source);
         _fs.Directory.CreateDirectory(Replica);
     }
@@ -100,14 +103,14 @@ public class FileDifferTests
     }
 
     [Test]
-    public void FileInBoth_SameSize_DifferentTimestamp_ProducesNoOperation()
+    public void TimestampMode_SameTimestamp_ProducesNoOperation()
     {
+        var timestamp = new DateTime(2025, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+
         _fs.File.WriteAllText(Path.Combine(Source, "file.txt"), "aaa");
         _fs.File.WriteAllText(Path.Combine(Replica, "file.txt"), "aaa");
-
-        var baseTime = new DateTime(2025, 1, 1, 12, 0, 0, DateTimeKind.Utc);
-        _fs.File.SetLastWriteTimeUtc(Path.Combine(Source, "file.txt"), baseTime);
-        _fs.File.SetLastWriteTimeUtc(Path.Combine(Replica, "file.txt"), baseTime.AddHours(-1));
+        _fs.File.SetLastWriteTimeUtc(Path.Combine(Source, "file.txt"), timestamp);
+        _fs.File.SetLastWriteTimeUtc(Path.Combine(Replica, "file.txt"), timestamp);
 
         var ops = _differ.ComputeDiff(Source, Replica);
 
@@ -115,10 +118,14 @@ public class FileDifferTests
     }
 
     [Test]
-    public void FileInBoth_SameSize_DifferentContent_ProducesCopyOperation()
+    public void TimestampMode_DifferentTimestamp_ProducesCopyOperation()
     {
-        _fs.File.WriteAllText(Path.Combine(Source, "file.txt"), "abc");
-        _fs.File.WriteAllText(Path.Combine(Replica, "file.txt"), "xyz");
+        var baseTime = new DateTime(2025, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+
+        _fs.File.WriteAllText(Path.Combine(Source, "file.txt"), "aaa");
+        _fs.File.WriteAllText(Path.Combine(Replica, "file.txt"), "aaa");
+        _fs.File.SetLastWriteTimeUtc(Path.Combine(Source, "file.txt"), baseTime);
+        _fs.File.SetLastWriteTimeUtc(Path.Combine(Replica, "file.txt"), baseTime.AddHours(-1));
 
         var ops = _differ.ComputeDiff(Source, Replica);
 
@@ -127,29 +134,56 @@ public class FileDifferTests
     }
 
     [Test]
-    public void FileInBoth_IdenticalContent_ProducesNoOperations()
+    public void ContentMode_SameContent_DifferentTimestamp_ProducesNoOperation()
+    {
+        _fs.File.WriteAllText(Path.Combine(Source, "file.txt"), "aaa");
+        _fs.File.WriteAllText(Path.Combine(Replica, "file.txt"), "aaa");
+
+        var baseTime = new DateTime(2025, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+        _fs.File.SetLastWriteTimeUtc(Path.Combine(Source, "file.txt"), baseTime);
+        _fs.File.SetLastWriteTimeUtc(Path.Combine(Replica, "file.txt"), baseTime.AddHours(-1));
+
+        var ops = _contentDiffer.ComputeDiff(Source, Replica);
+
+        ops.Should().BeEmpty();
+    }
+
+    [Test]
+    public void ContentMode_DifferentContent_ProducesCopyOperation()
+    {
+        _fs.File.WriteAllText(Path.Combine(Source, "file.txt"), "abc");
+        _fs.File.WriteAllText(Path.Combine(Replica, "file.txt"), "xyz");
+
+        var ops = _contentDiffer.ComputeDiff(Source, Replica);
+
+        ops.Should().ContainSingle()
+            .Which.Type.Should().Be(OperationType.CopyFile);
+    }
+
+    [Test]
+    public void ContentMode_IdenticalContent_ProducesNoOperations()
     {
         _fs.File.WriteAllText(Path.Combine(Source, "file.txt"), "same");
         _fs.File.WriteAllText(Path.Combine(Replica, "file.txt"), "same");
 
-        var ops = _differ.ComputeDiff(Source, Replica);
+        var ops = _contentDiffer.ComputeDiff(Source, Replica);
 
         ops.Should().BeEmpty();
     }
 
     [Test]
-    public void FileInBoth_BothZeroLength_ProducesNoOperations()
+    public void ContentMode_BothZeroLength_ProducesNoOperations()
     {
         _fs.File.WriteAllBytes(Path.Combine(Source, "empty.bin"), []);
         _fs.File.WriteAllBytes(Path.Combine(Replica, "empty.bin"), []);
 
-        var ops = _differ.ComputeDiff(Source, Replica);
+        var ops = _contentDiffer.ComputeDiff(Source, Replica);
 
         ops.Should().BeEmpty();
     }
 
     [Test]
-    public void FileInBoth_LargeIdenticalContent_ProducesNoOperations()
+    public void ContentMode_LargeIdenticalContent_ProducesNoOperations()
     {
         var content = new byte[200_000];
         new Random(42).NextBytes(content);
@@ -157,14 +191,14 @@ public class FileDifferTests
         _fs.File.WriteAllBytes(Path.Combine(Source, "big.bin"), content);
         _fs.File.WriteAllBytes(Path.Combine(Replica, "big.bin"), content);
 
-        var ops = _differ.ComputeDiff(Source, Replica);
+        var ops = _contentDiffer.ComputeDiff(Source, Replica);
 
         ops.Should().BeEmpty();
     }
 
-    [TestCase(10, TestName = "NearStart")]
-    [TestCase(199_999, TestName = "NearEnd")]
-    public void FileInBoth_LargeContentDiffersAtPosition_Detected(int diffPosition)
+    [TestCase(10, TestName = "ContentMode_NearStart")]
+    [TestCase(199_999, TestName = "ContentMode_NearEnd")]
+    public void ContentMode_LargeContentDiffersAtPosition_Detected(int diffPosition)
     {
         var content = new byte[200_000];
         var modified = (byte[])content.Clone();
@@ -173,7 +207,7 @@ public class FileDifferTests
         _fs.File.WriteAllBytes(Path.Combine(Source, "big.bin"), content);
         _fs.File.WriteAllBytes(Path.Combine(Replica, "big.bin"), modified);
 
-        var ops = _differ.ComputeDiff(Source, Replica);
+        var ops = _contentDiffer.ComputeDiff(Source, Replica);
 
         ops.Should().ContainSingle()
             .Which.Type.Should().Be(OperationType.CopyFile);
@@ -228,7 +262,7 @@ public class FileDifferTests
     public void CaseInsensitiveFileSystem_SameFileDifferentCase_NoOperation()
     {
         var fs = new MockFileSystem(o => o.SimulatingOperatingSystem(SimulationMode.Windows));
-        var differ = new FileDiffer(fs, StringComparer.OrdinalIgnoreCase);
+        var differ = new FileDiffer(fs, StringComparer.OrdinalIgnoreCase, FileCompareMode.Content);
 
         const string source = @"C:\source";
         const string replica = @"C:\replica";
