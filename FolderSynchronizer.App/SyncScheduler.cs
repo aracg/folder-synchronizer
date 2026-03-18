@@ -41,6 +41,7 @@ public class SyncScheduler
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
+            _logger.LogInformation("Synchronization cancelled");
         }
 
         _logger.LogInformation("Scheduler stopped");

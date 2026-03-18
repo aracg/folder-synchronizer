@@ -56,10 +56,22 @@ namespace FolderSynchronizer.App
                 await scheduler.RunAsync(cts.Token);
                 return 0;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            catch (Exception ex)
             {
-                Log.Fatal(ex, "File operation error, sync aborted");
-                Console.Error.WriteLine($"Fatal: {ex.Message}");
+                if (ex is IOException or UnauthorizedAccessException)
+                {
+                    Log.Error(ex, "File operation error, aborting the sync");
+                    Console.Error.WriteLine($"File operation error: {ex.Message}");
+                }
+                else if (ex is OperationCanceledException)
+                {
+                    return 0;
+                }
+                else
+                {
+                    Log.Fatal(ex, "Unexpected application error!");
+                    Console.Error.WriteLine($"Unexpected Error: {ex.Message}");
+                }
                 return 2;
             }
             finally
