@@ -113,6 +113,28 @@ public class FileOperationExecutorTests
     }
 
     [Test]
+    public void Execute_CancelledToken_ThrowsBeforeExecutingOperations()
+    {
+        _fs.File.WriteAllText(Path.Combine(Source, "a.txt"), "content");
+        var executor = CreateExecutor(ErrorMode.ContinueOnError);
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        var ops = new List<SyncOperation>
+        {
+            new(OperationType.CopyFile, "a.txt",
+                Path.Combine(Source, "a.txt"),
+                Path.Combine(Replica, "a.txt"),
+                IsDirectory: false),
+        };
+
+        var act = () => executor.Execute(ops, cts.Token);
+
+        act.Should().Throw<OperationCanceledException>();
+        _fs.File.Exists(Path.Combine(Replica, "a.txt")).Should().BeFalse();
+    }
+
+    [Test]
     public void Execute_AllOperationTypes_AppliedSuccessfully()
     {
         _fs.File.WriteAllText(Path.Combine(Source, "new.txt"), "content");

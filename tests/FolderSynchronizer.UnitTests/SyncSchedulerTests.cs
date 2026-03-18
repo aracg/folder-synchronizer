@@ -51,6 +51,19 @@ public class SyncSchedulerTests
     }
 
     [Test]
+    public async Task RunAsync_CancellationDuringSync_ExitsGracefully()
+    {
+        using var cts = new CancellationTokenSource();
+        var engine = new StubSyncEngine(cts, cancelAfterCalls: 1);
+        var scheduler = new SyncScheduler(engine, CreateOptions(intervalSeconds: 60), NullLogger<SyncScheduler>.Instance);
+
+        Func<Task> act = () => scheduler.RunAsync(cts.Token);
+        await act.Should().NotThrowAsync();
+
+        engine.CallCount.Should().Be(1);
+    }
+
+    [Test]
     public async Task RunAsync_CancellationDuringDelay_ExitsGracefully()
     {
         using var cts = new CancellationTokenSource();
@@ -84,12 +97,18 @@ public class SyncSchedulerTests
         public SyncResult Sync(string sourcePath, string replicaPath, CancellationToken ct = default)
         {
             if (SyncDuration > TimeSpan.Zero)
+            {
                 Thread.Sleep(SyncDuration);
+            }                
 
             CallCount++;
 
             if (CallCount >= _cancelAfterCalls)
+            {
                 _cts?.Cancel();
+            }
+
+            ct.ThrowIfCancellationRequested();
 
             return new SyncResult();
         }
