@@ -51,10 +51,21 @@ namespace FolderSynchronizer.App
                 cts.Cancel();
             };
 
-            await scheduler.RunAsync(cts.Token);
-
-            Log.CloseAndFlush();
-            return 0;
+            try
+            {
+                await scheduler.RunAsync(cts.Token);
+                return 0;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Log.Fatal(ex, "File operation error, sync aborted");
+                Console.Error.WriteLine($"Fatal: {ex.Message}");
+                return 2;
+            }
+            finally
+            {
+                Log.CloseAndFlush();
+            }
         }
 
         private static bool TryParseArgs(string[] args, out SyncOptions options)
