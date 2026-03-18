@@ -17,12 +17,14 @@ public class FileOperationExecutor
         _errorMode = errorMode;
     }
 
-    public int Execute(IReadOnlyList<SyncOperation> operations)
+    public int Execute(IReadOnlyList<SyncOperation> operations, CancellationToken ct = default)
     {
         int errorCount = 0;
 
         foreach (var op in operations)
         {
+            ct.ThrowIfCancellationRequested();
+
             try
             {
                 switch (op.Type)

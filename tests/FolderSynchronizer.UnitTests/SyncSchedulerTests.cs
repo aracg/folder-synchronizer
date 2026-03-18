@@ -81,7 +81,7 @@ public class SyncSchedulerTests
             _cancelAfterCalls = cancelAfterCalls;
         }
 
-        public SyncResult Sync(string sourcePath, string replicaPath)
+        public SyncResult Sync(string sourcePath, string replicaPath, CancellationToken ct = default)
         {
             if (SyncDuration > TimeSpan.Zero)
                 Thread.Sleep(SyncDuration);

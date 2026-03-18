@@ -27,7 +27,7 @@ public class SyncScheduler
             {
                 _logger.LogInformation("Starting sync cycle");
 
-                var result = _syncEngine.Sync(_options.SourcePath, _options.ReplicaPath);
+                var result = _syncEngine.Sync(_options.SourcePath, _options.ReplicaPath, ct);
 
                 _logger.LogInformation(
                     "Sync cycle complete: {FilesCopied} copied, {DirsCreated} dirs created, " +

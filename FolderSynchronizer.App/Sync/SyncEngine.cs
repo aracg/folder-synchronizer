@@ -15,12 +15,12 @@ public class SyncEngine : ISyncEngine
         _logger = logger;
     }
 
-    public SyncResult Sync(string sourcePath, string replicaPath)
+    public SyncResult Sync(string sourcePath, string replicaPath, CancellationToken ct = default)
     {
         _logger.LogInformation("Starting sync: {Source} -> {Replica}", sourcePath, replicaPath);
 
         var operations = _differ.ComputeDiff(sourcePath, replicaPath);
-        var errors = _executor.Execute(operations);
+        var errors = _executor.Execute(operations, ct);
 
         var result = new SyncResult
         {
